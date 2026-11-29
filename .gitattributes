@@ -1,2 +1,9 @@
 # Checksums must match on Windows and Ubuntu checkouts.
 migrations/*.up.sql text eol=lf
+# Linux deployment inputs and release checksums must not depend on checkout OS.
+deploy/** text eol=lf
+*.go text eol=lf
+go.mod text eol=lf
+go.sum text eol=lf
+frontend/*.js text eol=lf
+frontend/**/*.js text eol=lf

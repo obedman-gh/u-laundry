@@ -1,0 +1,13 @@
+# Local-managed tunnel template. Merge into an existing connector only after review.
+# UUID is a placeholder; credential JSON is supplied privately, never in Git.
+tunnel: 00000000-0000-4000-8000-000000000000
+credentials-file: /etc/cloudflared/ulaundry-tunnel.json
+loglevel: warn
+metrics: 127.0.0.1:20241
+ingress:
+  - hostname: ulaundry.example.com
+    service: http://127.0.0.1:9080
+    originRequest:
+      httpHostHeader: ulaundry.example.com
+      connectTimeout: 5s
+  - service: http_status:404

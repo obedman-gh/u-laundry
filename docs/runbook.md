@@ -1,6 +1,8 @@
 # Runbook operasi ULaundry — Hari 25
 
-Untuk server Go/PostgreSQL saat ini. Instruksi ini belum membuktikan deployment Ubuntu/Tunnel, restore produksi atau konfigurasi systemd tersedia. Semua pemeriksaan Hari 25 memakai fake dependency atau loopback; tidak mengakses DB/server operasional. Jangan mencetak `.env`, DSN, cookie, token, password atau data pelanggan ke tiket/log. Simpan request ID, waktu kejadian dengan zona waktu, route template, status dan error class.
+Untuk server Go/PostgreSQL saat ini. Instruksi ini belum membuktikan deployment Ubuntu/Tunnel atau restore produksi. Semua pemeriksaan Hari 25 memakai fake dependency atau loopback; tidak mengakses DB/server operasional. Jangan mencetak `.env`, DSN, cookie, token, password atau data pelanggan ke tiket/log. Simpan request ID, waktu kejadian dengan zona waktu, route template, status dan error class.
+
+Pembaruan Hari 26: paket binary/aset dan template systemd/Nginx/Tunnel beserta lokasi env dan urutan migration/aktivasi tersedia di [deployment.md](deployment.md). Unit ULaundry yang direncanakan bernama `ulaundry.service`, tetapi belum diaktifkan pada host pemilik. Bukti Hari 25 tetap historis; pemeriksaan packaging/config lokal tidak membuktikan deployment atau restore produksi.
 
 ## Health dan timeout
 

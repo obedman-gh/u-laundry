@@ -1,6 +1,8 @@
-# Arsitektur ULaundry — hari 25
+# Arsitektur ULaundry — hari 26
 
 Go/net/http, PostgreSQL dan frontend sederhana dipertahankan. Service/use case kini aktif pada composition root dan handler. Tidak ada SQL, handle DB, atau pengaturan transaksi dalam handler. Ini belum merupakan bukti kesiapan produksi atau migrasi data operasional.
+
+Hari 26 menambah packaging tanpa perubahan runtime wiring: cmd/release membangun tiga ELF Linux CGO=0 dan mengemas frontend allowlist dengan worker versi rilis, metadata/checksum serta policy schema. Deployment memakai release directory immutable + symlink current; systemd memisahkan UID/env runtime dan maintenance. Nginx serta connector Tunnel satu host mengakses loopback, PostgreSQL tetap TLS existing. Domain/host aktual belum ditetapkan. Template, urutan maintenance dan compatibility/rollback ada di [deployment.md](deployment.md); tidak ada Compose/Kubernetes, DB baru atau public deployment.
 
 Hari 25 menambah `internal/telemetry` berbasis slog/std-library: logger JSON, context label request dan registry metrics dengan mutex serta batas series. Router menetapkan label dari pola route terdaftar sebelum CORS/auth/body-limit; path mentah, query, token, identitas dan header tidak masuk log/label. RequestContext terluar menerbitkan request ID, merekam status/durasi/klasifikasi dan memulihkan panic sebelum respons; setelah respons dimulai koneksi di-abort dengan ErrAbortHandler. ErrorLog net/http memakai adapter yang membuang pesan mentah.
 
