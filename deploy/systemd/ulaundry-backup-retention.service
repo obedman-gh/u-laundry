@@ -1,0 +1,24 @@
+[Unit]
+Description=ULaundry opt-in PostgreSQL backup retention
+
+[Service]
+Type=oneshot
+User=ulaundry-backup
+Group=ulaundry-backup
+WorkingDirectory=/opt/ulaundry-ops
+# Explicit deletion, enable only after off-host copy/recovery policy is accepted.
+ExecStart=/usr/bin/python3 /opt/ulaundry-ops/scripts/pg-backup.py retention --root /var/backups/ulaundry --pg-bin /usr/lib/postgresql/16/bin --days 14 --keep-min 7 --apply --confirm-root /var/backups/ulaundry
+TimeoutStartSec=1h
+Restart=no
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ReadWritePaths=/var/backups/ulaundry
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=ulaundry-backup-retention

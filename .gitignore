@@ -5,3 +5,13 @@
 *.so
 *.dylib
 .env
+
+# Database archives/credentials never belong in source control.
+/backups/
+/backup-data/
+*.dump
+*.backup
+*.sql.gz
+*.pgpass
+.pgpass
+__pycache__/

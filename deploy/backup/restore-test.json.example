@@ -1,0 +1,14 @@
+{
+  "connection": {
+    "host": "postgres-test.internal.example",
+    "port": 5432,
+    "database": "ulaundry_restore_drill_20261129",
+    "user": "ulaundry_restore",
+    "passfile": "/etc/ulaundry/restore-test.pgpass",
+    "sslmode": "verify-full",
+    "sslrootcert": "/etc/ulaundry/postgres-test-ca.pem"
+  },
+  "pg_bin": "/usr/lib/postgresql/16/bin",
+  "catalog_dir": "/opt/ulaundry-ops/migrations",
+  "schema_policy": "/opt/ulaundry-ops/deploy/schema.json"
+}

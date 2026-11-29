@@ -108,7 +108,7 @@ Rollback operasional, sebelum tindakan nyata:
 3. Terapkan artifact/config secara atomik sesuai prosedur deployment operator, tanpa menyalin secret ke repository. Worker yang ikut dirilis/dirollback harus memakai versi baru unik; baca [pwa.md](pwa.md). Tidak ada script yang mengeksekusi langkah ini otomatis.
 4. Periksa live/ready, log startup, login owner/izin, satu alur test yang diotorisasi dan ledger/audit sebelum membuka kembali operasional. Readiness bukan bukti penerimaan seluruh aplikasi. Pengembalian artifact lama menghilangkan endpoint/log/metrics Hari 25; sesuaikan probe jika rollback memang dipilih.
 
-Restore backup hanya setelah review pemilik, menggunakan database terpisah untuk verifikasi dan rencana rekonsiliasi transaksi setelah backup; restore bukan langkah rutin rollback binary. Bukti deployment nyata, backup/restore drill, supervisor/proxy/Cloudflare dan race detector masih merupakan pekerjaan rilis terpisah.
+Restore backup hanya setelah review pemilik, menggunakan database terpisah untuk verifikasi dan rencana rekonsiliasi transaksi setelah backup; restore bukan langkah rutin rollback binary. Panduan [backup/restore Hari 27](backup-restore.md) menyediakan jadwal/retention dan drill PostgreSQL sintetis terisolasi. Bukti backup/restore produksi, deployment nyata, supervisor/proxy/Cloudflare dan race detector tetap merupakan pekerjaan rilis terpisah.
 
 ## Verifikasi lokal terarah
 

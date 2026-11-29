@@ -1,0 +1,11 @@
+{
+  "public_base_url": "https://ulaundry.example.com",
+  "release_id": "REPLACE_WITH_VERIFIED_RELEASE_ID",
+  "release_artifact_sha256": "REPLACE_WITH_VERIFIED_ARTIFACT_SHA256",
+  "os_cpu": "Ubuntu 24.04 amd64; confirm actual host",
+  "database_major": 16,
+  "database_role_grants_reference": "Reviewed offline grants inventory; no passwords",
+  "secret_recovery_reference": "Owner offline password vault; no values or access tokens",
+  "config_review_date": "REPLACE_WITH_REVIEW_DATE",
+  "notes": "Record non-secret environment values, paths, pool/timeouts and tunnel management mode here after review. Never include credential values."
+}

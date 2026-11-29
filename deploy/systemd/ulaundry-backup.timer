@@ -1,0 +1,12 @@
+[Unit]
+Description=ULaundry backup every four hours WITA
+
+[Timer]
+OnCalendar=*-*-* 00,04,08,12,16,20:15:00 Asia/Makassar
+RandomizedDelaySec=5min
+AccuracySec=1min
+Persistent=true
+Unit=ulaundry-backup.service
+
+[Install]
+WantedBy=timers.target

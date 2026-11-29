@@ -1,0 +1,17 @@
+{
+  "connection": {
+    "host": "postgres.internal.example",
+    "port": 5432,
+    "database": "ulaundry",
+    "user": "ulaundry_backup",
+    "passfile": "/etc/ulaundry/backup.pgpass",
+    "sslmode": "verify-full",
+    "sslrootcert": "/etc/ulaundry/postgres-ca.pem"
+  },
+  "pg_bin": "/usr/lib/postgresql/16/bin",
+  "backup_root": "/var/backups/ulaundry",
+  "catalog_dir": "/opt/ulaundry-ops/migrations",
+  "schema_policy": "/opt/ulaundry-ops/deploy/schema.json",
+  "config_dir": "/etc/ulaundry/backup-config",
+  "config_reviewed": false
+}

@@ -102,6 +102,8 @@ sudo install -o root -g root -m 0644 deploy/systemd/ulaundry-migrate@.service /e
 
 Maintenance adalah unit oneshot **tidak di-enable saat boot**, memakai UID/env terpisah dan status → up → status dari binary kandidat. Conflicts=ulaundry.service menghentikan writer; memulai migration adalah tindakan maintenance, bukan pemeriksaan read-only.
 
+Prosedur [backup/restore Hari 27](backup-restore.md) mencakup root privat, jadwal, retention, pemulihan secret terpisah dan drill sintetis. Backup/restore produksi dan kesiapan storage/off-host tetap harus diverifikasi pada infrastruktur pemilik.
+
 Urutan upgrade setelah backup **dan restore salinan terverifikasi**, serta persetujuan maintenance:
 
 1. Catat rilis aktif, schema, config dan transaksi yang belum pasti. Tahan trafik tulis/koordinasikan staf; jangan mengandalkan 502 atau flag readiness sebagai maintenance UX. Hentikan service, tunggu drain dan rekonsiliasi pembayaran yang tidak pasti.

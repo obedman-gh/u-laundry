@@ -2,7 +2,7 @@
 
 ULaundry adalah aplikasi operasional laundry. Stack: Go (`net/http`), PostgreSQL, HTML, CSS, dan JavaScript tanpa framework frontend besar.
 
-Status per 29 November 2026: **paket deployment Ubuntu tahap 26 tersedia, belum layak produksi**. Lihat [deployment/checklist/rollback](docs/deployment.md), [laporan hari 26](docs/progress/day-26.md), [runbook operasi](docs/runbook.md), [PWA, cache dan recovery](docs/pwa.md), [komponen/tokens UI](docs/ui.md), [arsitektur](docs/architecture.md), [kontrak API dan perubahan kompatibilitas](docs/api.md), [aturan bisnis](docs/business-rules.md), [aturan finansial](docs/finance.md), [laporan operasional](docs/reports.md), [database](docs/database.md), [audit trail](docs/audit.md), [audit baseline](docs/audit-baseline.md), [kriteria penerimaan](docs/acceptance-criteria.md), [backlog](docs/backlog-30-days.md) dan [keamanan autentikasi](docs/security.md).
+Status per 29 November 2026: **backup/restore tahap 27 tersedia dengan drill sintetis, belum layak produksi**. Lihat [backup/restore dan RPO/RTO](docs/backup-restore.md), [laporan hari 27](docs/progress/day-27.md), [deployment/checklist/rollback](docs/deployment.md), [laporan hari 26](docs/progress/day-26.md), [runbook operasi](docs/runbook.md), [PWA, cache dan recovery](docs/pwa.md), [komponen/tokens UI](docs/ui.md), [arsitektur](docs/architecture.md), [kontrak API dan perubahan kompatibilitas](docs/api.md), [aturan bisnis](docs/business-rules.md), [aturan finansial](docs/finance.md), [laporan operasional](docs/reports.md), [database](docs/database.md), [audit trail](docs/audit.md), [audit baseline](docs/audit-baseline.md), [kriteria penerimaan](docs/acceptance-criteria.md), [backlog](docs/backlog-30-days.md) dan [keamanan autentikasi](docs/security.md).
 
 ## Implementasi saat ini
 
@@ -93,6 +93,8 @@ Buka `http://localhost:8080/login.html` sesuai PUBLIC_BASE_URL/origin setelah sc
 
 ## Perintah verifikasi
 
+Backup Hari 27: `python3 scripts/check-backup.py --pg-bin /usr/lib/postgresql/16/bin --migrator /path/day27-migrate-linux --work-parent /tmp --allow-new-test-cluster` pada Linux non-root. Checker membuat cluster baru dan data sintetis, menjalankan satu restore sukses serta negative guards/retention sintetis, lalu membersihkan fixture sendiri. Tidak membaca .env, memakai DB produksi atau menjalankan UI test. Build migrator, jadwal systemd dan command backup/verify/restore/retention resmi ada di [docs/backup-restore.md](docs/backup-restore.md).
+
 Packaging Hari 26: `go test ./cmd/release ./internal/config -count=1 -timeout=60s` dan `go test ./internal/http -run '^TestReleaseAssetAllowlistMatchesServer$' -count=1 -timeout=45s`. Build resmi: `go run ./cmd/release -version 2026.11.29-r1 -arch amd64 -out ../.cache/releases` (gunakan ID baru untuk setiap rilis); production memerlukan checkout bersih dan Go persis go.mod. Paket Linux berisi server/migrator/admin/aset/konfigurasi, checksum dan policy schema; tidak ada secret. `scripts/check-deployment.py` menjalankan pemeriksaan Linux terisolasi non-root dengan Nginx/systemd/cloudflared yang tersedia; lihat docs/deployment.md. Tidak perlu full UI/app suite untuk packaging tanpa perubahan wiring runtime.
 
 Observability Hari 25: `go test ./internal/telemetry ./internal/config ./internal/http/... ./internal/app -skip '^TestPostgres' -count=1 -timeout=60s`; izin operations: `go test ./internal/service -run '^TestOperationsAuthorizationUsesCurrentActiveOwner$' -count=1 -timeout=45s`. Test lokal mencakup health/deadline/draining, redaksi log, panic/abort/write error, counter replay/failure dan shutdown/close. Tidak membutuhkan full UI test. Metrics memakai stdlib tanpa dependency/server monitoring baru; snapshot per proses bukan laporan finansial.
@@ -143,7 +145,7 @@ Path cache tersebut di luar repository `dev`; sesuaikan dengan workspace lokal. 
 
 ## Deployment
 
-Target: Ubuntu, binary Go + systemd, Nginx, dan Cloudflare Tunnel lokal. [Paket dan panduan deployment](docs/deployment.md) tersedia dengan unit non-root, env privat, migration terpisah, health/restart/journal, mapping domain placeholder dan rollback binary/aset/schema. Domain/host pemilik belum ditetapkan; tidak ada deployment publik atau perubahan Cloudflare. [Runbook](docs/runbook.md) memuat penanganan gangguan. Backup/restore drill, konfigurasi final host/proxy/Tunnel, CI dan penerimaan produksi tetap terbuka. Palet biru dan identitas ULaundry dipertahankan.
+Target: Ubuntu, binary Go + systemd, Nginx, dan Cloudflare Tunnel lokal. [Paket dan panduan deployment](docs/deployment.md) tersedia dengan unit non-root, env privat, migration terpisah, health/restart/journal, mapping domain placeholder dan rollback binary/aset/schema. Domain/host pemilik belum ditetapkan; tidak ada deployment publik atau perubahan Cloudflare. [Runbook](docs/runbook.md) memuat penanganan gangguan. [Backup/restore](docs/backup-restore.md) tersedia dengan drill PostgreSQL 16.16 sintetis, jadwal dan retention opt-in; backup/restore produksi, storage/off-host, konfigurasi final host/proxy/Tunnel, CI dan penerimaan produksi tetap terbuka. Palet biru dan identitas ULaundry dipertahankan.
 
 ## Akun awal dan pengelolaan staf
 

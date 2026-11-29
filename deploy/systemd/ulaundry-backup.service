@@ -1,0 +1,27 @@
+[Unit]
+Description=ULaundry PostgreSQL backup
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=ulaundry-backup
+Group=ulaundry-backup
+WorkingDirectory=/opt/ulaundry-ops
+ExecStart=/usr/bin/python3 /opt/ulaundry-ops/scripts/pg-backup.py backup --settings /etc/ulaundry/backup.json
+# Preview only. Applying retention is a separate opt-in service.
+ExecStartPost=/usr/bin/python3 /opt/ulaundry-ops/scripts/pg-backup.py retention --root /var/backups/ulaundry --pg-bin /usr/lib/postgresql/16/bin --days 14 --keep-min 7
+TimeoutStartSec=1h
+Restart=no
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ReadWritePaths=/var/backups/ulaundry
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=ulaundry-backup
