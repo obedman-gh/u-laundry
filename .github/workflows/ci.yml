@@ -1,0 +1,147 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  GOTOOLCHAIN: local
+  GOFLAGS: -mod=readonly
+
+jobs:
+  go:
+    name: Go checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      ULAUNDRY_TEST_ADMIN_DSN: ''
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+          cache-dependency-path: go.sum
+      - name: Verify dependencies
+        run: |
+          go mod download
+          go mod verify
+      - name: Formatting
+        run: |
+          unformatted=$(git ls-files -z '*.go' | xargs -0 gofmt -l)
+          if [ -n "$unformatted" ]; then
+            printf '%s\n' "$unformatted"
+            exit 1
+          fi
+      - name: Build
+        run: go build ./...
+      - name: Static analysis
+        run: go vet ./...
+      - name: Test integration result guard
+        run: python3 -m unittest discover -s scripts -p '*_test.py'
+      - name: Unit and HTTP tests with coverage
+        run: |
+          mkdir -p ci-results
+          go test ./... -skip '^TestPostgres' -count=1 -timeout=120s -covermode=atomic -coverprofile=ci-results/unit.out
+      - name: Race detector for shared process state
+        env:
+          CGO_ENABLED: '1'
+        run: go test -race ./internal/security ./internal/telemetry ./internal/app ./internal/http/middleware -count=1 -timeout=180s
+      - name: Coverage information
+        run: |
+          go tool cover -func=ci-results/unit.out | tee ci-results/unit.txt
+          go tool cover -html=ci-results/unit.out -o ci-results/unit.html
+          printf '### Unit/HTTP coverage (informational)\n\n' >> "$GITHUB_STEP_SUMMARY"
+          tail -n 1 ci-results/unit.txt >> "$GITHUB_STEP_SUMMARY"
+          printf '\nProfiles, per-function details and HTML: coverage-unit artifact. Critical-path gaps: docs/testing.md.\n' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: coverage-unit
+          path: |
+            ci-results/unit.out
+            ci-results/unit.txt
+            ci-results/unit.html
+          retention-days: 7
+          if-no-files-found: warn
+
+  postgres:
+    name: PostgreSQL integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      # Public fixture credentials, valid only in this disposable runner service.
+      ULAUNDRY_TEST_ADMIN_DSN: postgres://ulaundry_ci:ci-fixture-only@127.0.0.1:5432/postgres?sslmode=disable
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ulaundry_ci
+          POSTGRES_PASSWORD: ci-fixture-only
+          POSTGRES_DB: postgres
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ulaundry_ci -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+          cache-dependency-path: go.sum
+      - name: Verify dependencies
+        run: |
+          go mod download
+          go mod verify
+      - name: PostgreSQL tests with coverage
+        run: |
+          test -n "$ULAUNDRY_TEST_ADMIN_DSN"
+          mkdir -p ci-results
+          go test ./internal/migrate ./internal/repository/postgres ./internal/service ./internal/http -run '^TestPostgres' -p=1 -count=1 -timeout=300s -coverpkg=./internal/... -covermode=atomic -coverprofile=ci-results/postgres.out -json | tee ci-results/postgres.json
+          python3 scripts/check-postgres-tests.py ci-results/postgres.json ulaundry/internal/migrate ulaundry/internal/repository/postgres ulaundry/internal/service ulaundry/internal/http
+      - name: Race detector for financial and order concurrency
+        env:
+          CGO_ENABLED: '1'
+        run: |
+          go test -race ./internal/service -run '^TestPostgres(OrderConcurrency|FinancePaymentsAndRefunds|CashShifts)$' -count=1 -timeout=300s -json | tee ci-results/postgres-race.json
+          python3 scripts/check-postgres-tests.py ci-results/postgres-race.json ulaundry/internal/service:TestPostgresOrderConcurrency ulaundry/internal/service:TestPostgresFinancePaymentsAndRefunds ulaundry/internal/service:TestPostgresCashShifts
+      - name: Coverage information
+        run: |
+          go tool cover -func=ci-results/postgres.out | tee ci-results/postgres.txt
+          go tool cover -html=ci-results/postgres.out -o ci-results/postgres.html
+          printf '### PostgreSQL coverage (informational, internal packages)\n\n' >> "$GITHUB_STEP_SUMMARY"
+          tail -n 1 ci-results/postgres.txt >> "$GITHUB_STEP_SUMMARY"
+          printf '\nSeparate profile; do not add this percentage to unit coverage. Critical-path gaps: docs/testing.md.\n' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: coverage-postgres
+          path: |
+            ci-results/postgres.out
+            ci-results/postgres.txt
+            ci-results/postgres.html
+            ci-results/postgres.json
+            ci-results/postgres-race.json
+          retention-days: 7
+          if-no-files-found: warn

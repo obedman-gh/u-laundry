@@ -1,8 +1,12 @@
 # ULaundry POS & Management System
 
+[![CI](https://github.com/obedman-gh/u-laundry/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/obedman-gh/u-laundry/actions/workflows/ci.yml)
+
 ULaundry adalah aplikasi operasional laundry. Stack: Go (`net/http`), PostgreSQL, HTML, CSS, dan JavaScript tanpa framework frontend besar.
 
-Status per 29 November 2026: **backup/restore tahap 27 tersedia dengan drill sintetis, belum layak produksi**. Lihat [backup/restore dan RPO/RTO](docs/backup-restore.md), [laporan hari 27](docs/progress/day-27.md), [deployment/checklist/rollback](docs/deployment.md), [laporan hari 26](docs/progress/day-26.md), [runbook operasi](docs/runbook.md), [PWA, cache dan recovery](docs/pwa.md), [komponen/tokens UI](docs/ui.md), [arsitektur](docs/architecture.md), [kontrak API dan perubahan kompatibilitas](docs/api.md), [aturan bisnis](docs/business-rules.md), [aturan finansial](docs/finance.md), [laporan operasional](docs/reports.md), [database](docs/database.md), [audit trail](docs/audit.md), [audit baseline](docs/audit-baseline.md), [kriteria penerimaan](docs/acceptance-criteria.md), [backlog](docs/backlog-30-days.md) dan [keamanan autentikasi](docs/security.md).
+Status per 30 November 2026: **CI tahap 28 tersedia dengan verifikasi lokal; belum layak produksi**. Lihat [backup/restore dan RPO/RTO](docs/backup-restore.md), [laporan hari 27](docs/progress/day-27.md), [deployment/checklist/rollback](docs/deployment.md), [laporan hari 26](docs/progress/day-26.md), [runbook operasi](docs/runbook.md), [PWA, cache dan recovery](docs/pwa.md), [komponen/tokens UI](docs/ui.md), [arsitektur](docs/architecture.md), [kontrak API dan perubahan kompatibilitas](docs/api.md), [aturan bisnis](docs/business-rules.md), [aturan finansial](docs/finance.md), [laporan operasional](docs/reports.md), [database](docs/database.md), [audit trail](docs/audit.md), [audit baseline](docs/audit-baseline.md), [kriteria penerimaan](docs/acceptance-criteria.md), [backlog](docs/backlog-30-days.md) dan [keamanan autentikasi](docs/security.md).
+
+CI Hari 28 tersedia: format/build/vet/unit dan PostgreSQL integration pada job terpisah, race terarah, coverage informatif tanpa threshold. Perintah/gate authoritative dan gap critical path ada di [docs/testing.md](docs/testing.md), hasil aktual di [laporan Hari 28](docs/progress/day-28.md). Badge menampilkan status GitHub sesudah workflow di-push dan dijalankan; penambahan file lokal belum membuktikan CI remote lulus. Status aplikasi tetap belum layak produksi.
 
 ## Implementasi saat ini
 
@@ -105,7 +109,7 @@ Verifikasi keamanan tanpa database: `go test ./internal/config ./internal/securi
 
 | Kebutuhan | Perintah/status saat ini |
 |---|---|
-| Format area yang direfactor | `gofmt -w cmd internal` (cek saja: `gofmt -l cmd internal`) |
+| Format semua file Go terlacak | Check non-mutating dan varian PowerShell: [docs/testing.md](docs/testing.md#perintah-tanpa-database); CI gagal bila daftar tidak kosong |
 | Build seluruh package | `go build ./...` — konflik main terselesaikan; tidak menjalankan utilitas |
 | Test wiring terarah tanpa PostgreSQL | `go test ./internal/http/... ./internal/app -count=1 -timeout=45s` |
 | Config, DB initialization dan wiring yang berubah hari 03 | `go test ./internal/config ./internal/platform ./internal/http ./internal/http/middleware ./internal/app -count=1 -timeout=45s` |
@@ -119,8 +123,8 @@ Verifikasi keamanan tanpa database: `go test ./internal/config ./internal/securi
 | Browser PWA | `node scripts/pwa-browser-check.cjs` — Node 22+ dan Edge/Chromium lokal (opsional `PWA_BROWSER`); manifest/installability, shell offline, recovery manual, API cache exclusion, update dua tab, install gagal/retry/rollback, print/mobile. Fixture loopback tanpa database; lihat [docs/pwa.md](docs/pwa.md) |
 | Runner/config migration unit | `go test ./internal/config ./internal/migrate ./cmd/migrate ./migrations -count=1 -timeout=45s` (integration di-skip jika env test tidak diisi) |
 | PostgreSQL migration fresh/upgrade | Isi `ULAUNDRY_TEST_ADMIN_DSN` ke database `postgres` pada **cluster test khusus**, lalu `go test ./internal/migrate -run '^TestPostgresMigrations$' -count=1 -timeout=120s -v`; membuat/menghapus DB test acak, tidak membaca `.env`; lihat [isolasi test](docs/database.md#verifikasi-terarah) |
-| Static analysis HTTP/app | `go vet ./internal/http/... ./internal/app` — lulus hari 08; `go vet ./...` belum menjadi bukti seluruh repository |
-| Race workflow PostgreSQL | Pada host dengan compiler C yang mendukung Go race: `go test -race ./internal/service -run '^TestPostgresOrderConcurrency$' -count=1 -timeout=120s -v`; isi DSN cluster test. Windows sesi hari 13 belum memiliki gcc; race belum terverifikasi |
+| Static analysis seluruh repository | `go vet ./...` dengan toolchain dari `go.mod`; gate CI Hari 28 |
+| Race proses/transaksi PostgreSQL | Selector terarah dan prasyarat compiler C/cluster test: [docs/testing.md](docs/testing.md#postgresql-terisolasi-dan-race-transaksi); bukti Hari 28 dicatat terpisah dari keterbatasan Windows Hari 13 |
 | Payment/refund PostgreSQL | Isi DSN cluster test khusus; `go test ./internal/service -run '^TestPostgres(FinancePaymentsAndRefunds\|PaymentUseCaseAtomicity\|OrderConcurrency)$' -count=1 -timeout=120s -v` — DP, retry/concurrency, rollback, refund/pickup dan constraint; lihat docs/finance.md |
 | Upgrade finansial 9→10 | Isi DSN test; `go test ./internal/migrate -run '^TestPostgresFinanceUpgrade$' -count=1 -timeout=90s -v` — history/nominal tetap, method backfill dan kegagalan atomik data invalid |
 | Shift/rekonsiliasi PostgreSQL | Isi DSN cluster test khusus; `go test ./internal/service -run '^TestPostgresCashShifts$' -count=1 -timeout=120s -v` — duplicate active, association, close/replay, concurrency, izin, rollback dan WITA |
@@ -145,7 +149,7 @@ Path cache tersebut di luar repository `dev`; sesuaikan dengan workspace lokal. 
 
 ## Deployment
 
-Target: Ubuntu, binary Go + systemd, Nginx, dan Cloudflare Tunnel lokal. [Paket dan panduan deployment](docs/deployment.md) tersedia dengan unit non-root, env privat, migration terpisah, health/restart/journal, mapping domain placeholder dan rollback binary/aset/schema. Domain/host pemilik belum ditetapkan; tidak ada deployment publik atau perubahan Cloudflare. [Runbook](docs/runbook.md) memuat penanganan gangguan. [Backup/restore](docs/backup-restore.md) tersedia dengan drill PostgreSQL 16.16 sintetis, jadwal dan retention opt-in; backup/restore produksi, storage/off-host, konfigurasi final host/proxy/Tunnel, CI dan penerimaan produksi tetap terbuka. Palet biru dan identitas ULaundry dipertahankan.
+Target: Ubuntu, binary Go + systemd, Nginx, dan Cloudflare Tunnel lokal. [Paket dan panduan deployment](docs/deployment.md) tersedia dengan unit non-root, env privat, migration terpisah, health/restart/journal, mapping domain placeholder dan rollback binary/aset/schema. Domain/host pemilik belum ditetapkan; tidak ada deployment publik atau perubahan Cloudflare. [Runbook](docs/runbook.md) memuat penanganan gangguan. [Backup/restore](docs/backup-restore.md) tersedia dengan drill PostgreSQL 16.16 sintetis, jadwal dan retention opt-in; backup/restore produksi, storage/off-host, konfigurasi final host/proxy/Tunnel, eksekusi CI GitHub dan penerimaan produksi tetap terbuka. Palet biru dan identitas ULaundry dipertahankan.
 
 ## Akun awal dan pengelolaan staf
 

@@ -15,3 +15,6 @@
 *.pgpass
 .pgpass
 __pycache__/
+
+# Local/CI test reports (synthetic data only).
+/ci-results/
