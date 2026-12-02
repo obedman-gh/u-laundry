@@ -106,9 +106,9 @@ Rollback operasional, sebelum tindakan nyata:
 1. Catat artifact/schema/version worker/config yang sedang berjalan, waktu masalah dan backup terakhir. Hentikan request tulis baru, tunggu penyelesaian request dan rekonsiliasi intent finansial yang tidak pasti. Koordinasikan maintenance dengan pemilik.
 2. Pilih artifact sebelumnya yang kompatibel schema 12 dan mempertahankan kontrol cookie/CSRF/security Hari 24. Hari 25 tidak mengubah schema; jangan drop tabel atau menghapus audit. Bila compatibility tidak jelas, pilih forward fix yang ditinjau.
 3. Terapkan artifact/config secara atomik sesuai prosedur deployment operator, tanpa menyalin secret ke repository. Worker yang ikut dirilis/dirollback harus memakai versi baru unik; baca [pwa.md](pwa.md). Tidak ada script yang mengeksekusi langkah ini otomatis.
-4. Periksa live/ready, log startup, login owner/izin, satu alur test yang diotorisasi dan ledger/audit sebelum membuka kembali operasional. Readiness bukan bukti penerimaan seluruh aplikasi. Pengembalian artifact lama menghilangkan endpoint/log/metrics Hari 25; sesuaikan probe jika rollback memang dipilih.
+4. Periksa live/ready, log startup, login owner/izin, satu alur test yang diotorisasi dan ledger/audit sebelum membuka kembali operasional. Cocokkan worker dan checksum dengan release.json dari paket rollback. Perintah dan gate untuk skema tersedia pada [rollback deployment](deployment.md#rollback-binary-aset-dan-schema).
 
-Restore backup hanya setelah review pemilik, menggunakan database terpisah untuk verifikasi dan rencana rekonsiliasi transaksi setelah backup; restore bukan langkah rutin rollback binary. Panduan [backup/restore Hari 27](backup-restore.md) menyediakan jadwal/retention dan drill PostgreSQL sintetis terisolasi. Bukti backup/restore produksi, deployment nyata, supervisor/proxy/Cloudflare dan race detector tetap merupakan pekerjaan rilis terpisah.
+Restore backup mengikuti [panduan backup/restore](backup-restore.md), memakai DB terpisah untuk verifikasi, persetujuan pemilik, serta rencana rekonsiliasi transaksi setelah snapshot. Status bukti perlindungan data dan operasi target tercatat di [production readiness](production-readiness.md).
 
 ## Verifikasi lokal terarah
 

@@ -167,7 +167,7 @@ Message domain/repository/driver, stack trace, nilai panic, password/hash dan in
 - Alias GET /api/pesanan/status dipertahankan dengan header Deprecation bertanggal 7 November 2026 UTC dan Link rel=successor-version ke /api/pesanan. Tidak ada janji tanggal penghapusan.
 - Respons JSON dan struk memakai Cache-Control no-store dan X-Content-Type-Options nosniff. JSON di-encode sebelum header sukses dikirim; HEAD mempunyai Content-Length representasi tanpa body. Aset statis mempertahankan handler dan tema lama.
 - CORS memakai allowlist origin eksak dan Vary. Preflight GET/HEAD/POST/PUT untuk Content-Type/Authorization/Idempotency-Key/X-CSRF-Token mendapat 204 sebelum auth/router; preflight terlarang 403. Origin/Authorization berulang ditolak. Trusted origin dapat membaca X-Request-ID, Deprecation, Link dan Location. Sukses preflight tidak membuktikan path/method tersedia atau izin bisnis diberikan.
-- UI login/daftar memakai cookie same-origin, menghapus token localStorage lama, memuat CSRF lewat /api/session dan menyediakan logout. Daftar dirender dengan DOM/textContent, tanpa HTML dari data. UI POS/UX lengkap dan peninjauan XSS/CSP tetap tahap berikutnya. Lihat [security.md](security.md) untuk migrasi sesi, konfigurasi, audit dan batas limiter.
+- Login dan POS memakai cookie same-origin, menghapus token localStorage lama, memuat CSRF lewat /api/session dan menyediakan logout. Daftar dirender dengan DOM/textContent. Lihat [keamanan](security.md) untuk CSP, sesi, audit dan batas limiter.
 
 ## Verifikasi terarah
 

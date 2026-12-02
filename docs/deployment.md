@@ -114,32 +114,56 @@ Prosedur [backup/restore Hari 27](backup-restore.md) mencakup root privat, jadwa
 
 Urutan upgrade setelah backup **dan restore salinan terverifikasi**, serta persetujuan maintenance:
 
-1. Catat rilis aktif, schema, config dan transaksi yang belum pasti. Tahan trafik tulis/koordinasikan staf; jangan mengandalkan 502 atau flag readiness sebagai maintenance UX. Hentikan service, tunggu drain dan rekonsiliasi pembayaran yang tidak pasti.
-2. Inspeksi `release.json` kandidat dan migration status. Untuk status tanpa DDL gunakan `systemd-run --wait --pipe --collect -p User=ulaundry-maint -p Group=ulaundry-maint -p EnvironmentFile=/etc/ulaundry/migrate.env --working-directory="/srv/ulaundry/releases/$release_id" "/srv/ulaundry/releases/$release_id/bin/ulaundry-migrate" -timeout 30s status`. Tidak ada shell sourcing env/secret di argumen.
+1. Catat rilis aktif, schema, config dan transaksi yang belum pasti. Tahan akses pengguna pada ingress yang sudah diotorisasi dan sisakan akses operator untuk smoke. Pertahankan pembatasan itu selama migrasi, startup dan penerimaan. Hentikan service, tunggu drain dan rekonsiliasi pembayaran yang tidak pasti.
+2. Inspeksi `release.json` dan jalankan pemeriksaan status read-only sebagai UID maintenance. Verifikasi unit migrator dengan nama instance kandidat agar `%i` menunjuk direktori rilis yang sudah tersedia.
 3. Terapkan pending migration melalui unit kandidat dan tinjau grant runtime. Runner dan startup menolak histori dengan versi/urutan/checksum berbeda. Sesudah up semua versi sampai 12 harus applied. Readiness berikutnya memeriksa koneksi dan draining. Pertahankan histori dan checksum migrasi.
 4. Ubah symlink current secara atomik **saat writer berhenti**, lalu start, probe dan smoke sebelum membuka kembali trafik. Jangan otomatis memulihkan binary lama bila migration gagal atau schema berubah; ikuti rollback di bawah.
 
 ```bash
-sudo systemd-analyze verify /etc/systemd/system/ulaundry.service /etc/systemd/system/ulaundry-migrate@.service
-sudo systemctl daemon-reload
-sudo systemctl stop ulaundry.service
-sudo systemctl start "ulaundry-migrate@$release_id.service"
-sudo journalctl -u "ulaundry-migrate@$release_id.service" --no-pager -o cat
-# Lanjut hanya bila unit sukses dan schema/candidate compatibility telah diperiksa.
-sudo ln -s "releases/$release_id" /srv/ulaundry/current.next
-sudo mv -Tf /srv/ulaundry/current.next /srv/ulaundry/current
-sudo systemctl start ulaundry.service
-# Enable hanya setelah penerimaan startup/smoke; tidak enable migration template.
-sudo systemctl enable ulaundry.service
+(
+  set -euo pipefail
+  candidate="/srv/ulaundry/releases/${release_id:?Isi ID artifact terverifikasi}"
+  sudo systemd-analyze verify "ulaundry-migrate@$release_id.service"
+  sudo systemctl daemon-reload
+  sudo systemctl stop ulaundry.service
+  sudo systemd-run --wait --pipe --collect -p User=ulaundry-maint -p Group=ulaundry-maint \
+    -p EnvironmentFile=/etc/ulaundry/migrate.env --working-directory="$candidate" \
+    "$candidate/bin/ulaundry-migrate" -timeout 30s status
+  sudo systemctl start "ulaundry-migrate@$release_id.service"
+  sudo journalctl -u "ulaundry-migrate@$release_id.service" --no-pager -o cat
+  sudo systemd-run --wait --pipe --collect -p User=ulaundry-maint -p Group=ulaundry-maint \
+    -p EnvironmentFile=/etc/ulaundry/migrate.env --working-directory="$candidate" \
+    "$candidate/bin/ulaundry-migrate" -timeout 30s status |
+    awk '{ print } $2 != "applied" { invalid=1 } END { exit (invalid || NR != 12) }'
+)
 ```
 
-`current.next` harus belum ada. `current` boleh belum ada pada instalasi pertama dan harus berupa symlink saat upgrade. Ikuti [database](database.md) jika ada data legacy. Untuk fresh install, setelah migrasi dan sebelum membuka trafik, buat owner pertama dari terminal privat:
+Lanjutkan setelah blok migrasi berhasil. Terapkan grant runtime yang sudah direview. Ikuti [database](database.md) jika ada data legacy. Untuk fresh install, buat owner pertama dari terminal privat:
 
 ```bash
 sudo systemd-run --wait --pty --collect -p User=ulaundry-maint -p Group=ulaundry-maint \
   -p EnvironmentFile=/etc/ulaundry/migrate.env --working-directory="/srv/ulaundry/releases/$release_id" \
   "/srv/ulaundry/releases/$release_id/bin/ulaundry-admin" bootstrap-owner -username owner -name "Owner"
 ```
+
+Setelah status, grant dan bootstrap sesuai kebutuhan telah diperiksa, verifikasi unit server ketika symlink sudah tersedia. Jika langkah ini gagal, pertahankan maintenance dan gunakan prosedur rollback kompatibel di bawah.
+
+```bash
+(
+  set -euo pipefail
+  live=/srv/ulaundry/current
+  sudo test ! -e "$live" || sudo test -L "$live"
+  sudo test ! -e "$live.next"
+  sudo test ! -L "$live.next"
+  sudo ln -s "releases/${release_id:?Isi ID artifact terverifikasi}" "$live.next"
+  sudo mv -Tf "$live.next" "$live"
+  sudo systemd-analyze verify ulaundry.service
+  sudo systemctl start ulaundry.service
+  bash "$live/deploy/smoke.sh" http://127.0.0.1:8080 ulaundry.example.com
+)
+```
+
+Selesaikan smoke proxy dan penerimaan terotorisasi sebelum membuka trafik. Setelah penerimaan lulus, jalankan `sudo systemctl enable ulaundry.service`. Unit migrator dijalankan manual sebagai bagian maintenance.
 
 ## Nginx dan Cloudflare Tunnel
 
@@ -192,17 +216,25 @@ Journald menerima structured stdout/stderr; retention/persistence/disk cap ditet
 Contoh aktivasi rollback sesudah gate compatibility di atas lulus (artifact rollback sudah diekstrak dengan ID baru):
 
 ```bash
-rollback_id=ulaundry-2026.11.29-r2-linux-amd64
-sudo systemctl stop ulaundry.service
-sudo systemd-run --wait --pipe --collect -p User=ulaundry-maint -p Group=ulaundry-maint -p EnvironmentFile=/etc/ulaundry/migrate.env --working-directory="/srv/ulaundry/releases/$rollback_id" "/srv/ulaundry/releases/$rollback_id/bin/ulaundry-migrate" -timeout 30s status
-# Berhenti bila status gagal, checksum berbeda, atau schema di luar policy rollback.
-# current harus symlink, current.next belum ada; jangan lanjut jika pemeriksaan gagal.
-sudo test -L /srv/ulaundry/current && sudo test ! -e /srv/ulaundry/current.next && sudo test ! -L /srv/ulaundry/current.next &&
-  sudo ln -s "releases/$rollback_id" /srv/ulaundry/current.next &&
-  sudo mv -Tf /srv/ulaundry/current.next /srv/ulaundry/current
-sudo systemctl start ulaundry.service
-bash "/srv/ulaundry/releases/$rollback_id/deploy/smoke.sh" http://127.0.0.1:8080 ulaundry.example.com
-bash "/srv/ulaundry/releases/$rollback_id/deploy/smoke.sh" http://127.0.0.1:9080 ulaundry.example.com
+(
+  set -euo pipefail
+  rollback="/srv/ulaundry/releases/${rollback_id:?Isi ID artifact rollback terverifikasi}"
+  live=/srv/ulaundry/current
+  sudo systemctl stop ulaundry.service
+  sudo systemd-run --wait --pipe --collect -p User=ulaundry-maint -p Group=ulaundry-maint \
+    -p EnvironmentFile=/etc/ulaundry/migrate.env --working-directory="$rollback" \
+    "$rollback/bin/ulaundry-migrate" -timeout 30s status |
+    awk '{ print } $2 != "applied" { invalid=1 } END { exit (invalid || NR != 12) }'
+  sudo test -L "$live"
+  sudo test ! -e "$live.next"
+  sudo test ! -L "$live.next"
+  sudo ln -s "releases/$rollback_id" "$live.next"
+  sudo mv -Tf "$live.next" "$live"
+  sudo systemd-analyze verify ulaundry.service
+  sudo systemctl start ulaundry.service
+  bash "$live/deploy/smoke.sh" http://127.0.0.1:8080 ulaundry.example.com
+  bash "$live/deploy/smoke.sh" http://127.0.0.1:9080 ulaundry.example.com
+)
 ```
 
 Setiap command/gate yang gagal menghentikan urutan; jangan menyalin seluruh blok sebagai otomasi tanpa penanganan error. Tidak menjalankan migration up saat rollback binary. Jika DB sudah berubah di luar compatibility, pertahankan maintenance dan pilih forward fix atau recovery DB yang diotorisasi; restore dapat kehilangan transaksi setelah backup dan memerlukan rekonsiliasi ledger.
@@ -216,7 +248,7 @@ Setiap command/gate yang gagal menghentikan urutan; jangan menyalin seluruh blok
 - [ ] Migration status/up/status berhasil dan schema sesuai policy sebelum start; tidak ada bootstrap/seed/reset akun nyata tanpa kebutuhan terkontrol.
 - [ ] systemd verify dan nginx -t pada host target lulus; connector ingress validate/rule benar; restart policy, grace dan journal retention diperiksa.
 - [ ] Smoke script loopback 8080 dan 9080 lulus: live/ready beserta JSON status, login/CSP, manifest/MIME, worker/MIME sesuai tepat `release.json` artifact kandidat, anonymous receipt/metrics 401 dan `.env` 404. Script hanya read, tanpa login/POST atau akses publik; memakai metadata di paket tempat script berada.
-- [ ] Sesudah exposure yang diotorisasi: HTTPS/cookie/CSRF, akses role, cache edge dan satu alur acceptance dengan data test yang disetujui diperiksa; Android/printer/DB nyata tetap gate terpisah.
+- [ ] Jalankan alur tulis fixture, backup, dan rollback di staging terisolasi. Setelah aktivasi terotorisasi, periksa HTTPS, cookie, cache, health, akses role dan log pada origin target. Data fixture dan posting demo tetap pada DB staging.
 
 ## Verifikasi lokal dan batas bukti
 

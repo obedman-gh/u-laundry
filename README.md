@@ -65,4 +65,4 @@ Paket berisi tiga binary, aset, checksum, metadata, katalog SQL untuk recovery, 
 |---|---|
 | Kontrak dan izin | [API](docs/api.md), [keamanan](docs/security.md), [privasi](docs/privacy.md), [audit](docs/audit.md) |
 | Operasional | [Aturan bisnis](docs/business-rules.md), [keuangan dan shift](docs/finance.md), [laporan](docs/reports.md), [UI](docs/ui.md), [PWA](docs/pwa.md) |
-| Rilis | [Kriteria penerimaan](docs/acceptance-criteria.md), [checklist](docs/release-checklist.md), [changelog](CHANGELOG.md) |
+| Rilis | [Kriteria penerimaan](docs/acceptance-criteria.md), [checklist](docs/release-checklist.md), [production readiness](docs/production-readiness.md), [release report](RELEASE_REPORT.md), [changelog](CHANGELOG.md) |

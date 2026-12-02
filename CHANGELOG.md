@@ -16,4 +16,7 @@
 - Paket Linux menyertakan grant runtime, katalog SQL, panduan rilis dan perangkat backup/restore yang dirujuk oleh dokumentasi.
 - Setup dari checkout, fixture sintetis, alur acceptance, rollback dan gate sebelum penggunaan operasional didokumentasikan.
 
-Lihat [laporan Hari 29](docs/progress/day-29.md) untuk hasil pengujian dan blocker rilis.
+### Review rilis Hari 30
+
+- Prosedur Ubuntu memverifikasi instance migrasi kandidat, memeriksa seluruh 12 versi terpasang sebelum aktivasi atau rollback, dan memisahkan verifikasi startup dari pembukaan trafik.
+- Kandidat lokal `2026.12.03-rc3` memakai skema 12 dan worker `release-2026.12.03-rc3`. Status aktivasi tercatat di [release report](RELEASE_REPORT.md).
