@@ -141,6 +141,20 @@ func Status(ctx context.Context, db *sql.DB) (states []State, result error) {
 	return states, databaseError("commit status", tx.Commit())
 }
 
+// RequireCurrent checks that this executable's entire migration catalog is applied.
+func RequireCurrent(ctx context.Context, db *sql.DB) error {
+	states, err := Status(ctx, db)
+	if err != nil {
+		return err
+	}
+	for _, state := range states {
+		if state.AppliedAt == nil {
+			return fmt.Errorf("migration %06d belum diterapkan; jalankan migrator rilis sebelum startup", state.Version)
+		}
+	}
+	return nil
+}
+
 // Up applies all pending versions and their history in ONE atomic transaction.
 // Transaction-scoped advisory lock is released on commit/rollback/disconnect.
 // Concurrent runners fail fast. No baseline stamp/force/down bypass is provided.

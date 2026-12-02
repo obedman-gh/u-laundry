@@ -1,5 +1,7 @@
 # Audit Baseline ULaundry — Hari 01
 
+Dokumen ini merekam kondisi awal proyek. Untuk implementasi dan gate terkini, lihat [arsitektur](architecture.md) dan [checklist rilis](release-checklist.md).
+
 Tanggal: 7 November 2026 (Asia/Makassar). Repository: `F:\project\ulaundry\dev`. Acuan kode: `94ffc77d6fcdbb3d3c7d0a5b9c072806419e9bdd`. Git status awal bersih. Referensi baris menunjuk baseline ini; README diperbaiki hari 01.
 
 ## Kesimpulan dan batas bukti

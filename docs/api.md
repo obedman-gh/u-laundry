@@ -1,8 +1,8 @@
-# Kontrak HTTP API — hari 21
+# Kontrak HTTP API
 
 Server memakai storage domain hingga migration 000012 dan autentikasi existing. Ini perubahan kontrak dari handler legacy: tidak menerima total/harga/status klien saat create order; data/akun pesanan-kasir-keuangan lama belum diimpor. Jangan aktifkan pada data operasional sebelum mapping, backup/restore dan rekonsiliasi; lihat [architecture.md](architecture.md).
 
-Semua body JSON memakai satu Content-Type application/json (charset UTF-8 opsional), maksimal 64 KiB termasuk whitespace, satu objek UTF-8 dan tanpa field asing. Content-Encoding selain identity atau header encoding berulang ditolak. Field duplikat, termasuk escape/alias kapitalisasi dan objek item bersarang, ditolak sebelum use case dipanggil. Rupiah dan gram/jumlah berupa integer. Cookie sesi HttpOnly diperlukan selain login/health/tracking. Bearer/localStorage tidak diterima lagi. JWT memerlukan HS256, issuer/audience/iat/exp/sub/username/role/jti dan registrasi sesi PostgreSQL; role/active tetap dimuat ulang setiap use case. Mutasi privat memerlukan X-CSRF-Token dan Origin persis PUBLIC_BASE_URL; login memerlukan Origin tersebut tanpa sesi awal. Owner pertama dibuat dengan command bootstrap-owner pada tabel staff kosong; staf berikutnya dikelola owner melalui API/UI. Utilitas setup-kasir lama hanya menyentuh tabel legacy dan bukan jalur akun domain.
+Semua body JSON memakai satu Content-Type application/json (charset UTF-8 opsional), maksimal 64 KiB termasuk whitespace, satu objek UTF-8 dan tanpa field asing. Content-Encoding selain identity atau header encoding berulang ditolak. Field duplikat, termasuk escape/alias kapitalisasi dan objek item bersarang, ditolak sebelum use case dipanggil. Rupiah dan gram/jumlah berupa integer. Cookie sesi HttpOnly diperlukan selain login/health/tracking. JWT memerlukan HS256, issuer/audience/iat/exp/sub/username/role/jti dan registrasi sesi PostgreSQL; role/active tetap dimuat ulang setiap use case. Mutasi privat memerlukan X-CSRF-Token dan Origin persis PUBLIC_BASE_URL; login memerlukan Origin tersebut tanpa sesi awal. Owner pertama dibuat dengan command bootstrap-owner pada tabel staff kosong; staf berikutnya dikelola owner melalui API/UI.
 
 | Method/path | Scope dan kontrak |
 |---|---|
@@ -24,7 +24,7 @@ Semua body JSON memakai satu Content-Type application/json (charset UTF-8 opsion
 | GET /api/services/{id}/history | Owner/admin; revisi lengkap, limit/offset, versi terbaru dahulu |
 | POST /api/services | Owner/admin; name/unit/unit_price/turnaround_minutes/active/display_order → konfigurasi/service_id/version |
 | PUT /api/services/{id} | Owner/admin; field konfigurasi + expected `version`; snapshot order lama tetap |
-| POST /api/pesanan | customer_id/items/discount/notes/estimasi + Idempotency-Key wajib → order, tracking_token sekali, tracking_expires_at; retry identik 200 |
+| POST /api/pesanan | customer_id/items/discount/discount_reason/notes/estimated_ready_at + Idempotency-Key wajib → order, tracking_token sekali, tracking_expires_at; retry identik 200 |
 | GET /api/pesanan | Staf; limit/offset/status/customer_id/search, array ringkasan dengan paid/balance integer |
 | GET /api/pesanan/status?q=processing | Alias deprecated; q wajib status domain, pagination sama; penerus GET /api/pesanan?status=processing |
 | GET /api/pesanan/{id} | Staf; satu objek detail termasuk version, paid/balance, notes/cancellation_reason; **tidak publik lagi** |
@@ -200,10 +200,10 @@ Izin berasal dari service.Allowed dan staf aktif yang dimuat ulang di use case, 
 | Lihat shift dan ringkasan semua staf | Ya | Ya | Tidak |
 | Laporan kas (`generate_report`) | Ya | Ya | Tidak |
 | Baca audit bisnis/keamanan (`read_audit`) | Ya | Tidak | Tidak |
-| Konfigurasi aplikasi (`manage_configuration`, policy yang dicadangkan) | Ya | Tidak | Tidak |
+| Metrik operasi (`manage_configuration`) | Ya | Tidak | Tidak |
 | Login/logout/sesi sendiri | Ya | Ya | Ya |
 
-Configuration belum memiliki endpoint/modul; baris policy bukan tombol atau fitur baru. Hak manage_shift dibatasi kepemilikan untuk mutasi dan role untuk pembacaan seluruh staf. Tracking publik memakai token capability dan tidak memberi akses internal. Role/permission tak dikenal selalu ditolak. Menyembunyikan navigasi staff hanya bantuan UI; API/use case tetap menolak admin/cashier meskipun JWT/body menyebut owner.
+Endpoint metrik memakai izin `manage_configuration` untuk pembacaan. Hak manage_shift dibatasi kepemilikan untuk mutasi dan role untuk pembacaan seluruh staf. Tracking publik memakai token capability. Role/permission tak dikenal selalu ditolak. Izin staf ditentukan dari akun aktif pada service.
 
 ## Akun staf dan audit
 

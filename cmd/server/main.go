@@ -2,15 +2,18 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log/slog"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
 
-	"net/http"
 	"ulaundry/internal/app"
 	"ulaundry/internal/config"
+	ulhttp "ulaundry/internal/http"
 	"ulaundry/internal/http/handler"
+	"ulaundry/internal/migrate"
 	"ulaundry/internal/platform"
 	"ulaundry/internal/repository/postgres"
 	"ulaundry/internal/security"
@@ -33,10 +36,25 @@ func run(ctx context.Context) error {
 		return err
 	}
 	logger := telemetry.NewLogger(os.Stdout, settings.LogLevel)
+	if err := ulhttp.ValidatePublicAssets(http.Dir(settings.HTTP.StaticDir)); err != nil {
+		logger.Error("startup.failed", "error_class", "static_assets", "asset_error", err.Error())
+		return err
+	}
 	db, err := platform.OpenDatabase(ctx, settings.Database)
 	if err != nil {
 		logger.Error("startup.failed", "error_class", "database")
 		return err
+	}
+	schemaCtx, cancel := context.WithTimeout(ctx, settings.Database.PingTimeout)
+	err = migrate.RequireCurrent(schemaCtx, db)
+	cancel()
+	if err != nil {
+		logger.Error("startup.failed", "error_class", "schema", "schema_error", err.Error())
+		closeErr := db.Close()
+		if closeErr != nil {
+			logger.Error("shutdown.failed", "error_class", "database_close")
+		}
+		return errors.Join(err, closeErr)
 	}
 	logger.Info("startup.database_ready", "environment", settings.Environment)
 	store := postgres.New(db)

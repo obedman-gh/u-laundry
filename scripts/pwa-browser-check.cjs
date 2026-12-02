@@ -204,10 +204,18 @@ async function main() {
   console.log('PASS manual online recovery, no write replay, fresh HTML/JS despite HTTP cache, 503/timeout shell and preserved 403');
 
   // Installation UI wiring without performing a native OS installation.
-  await a.ev(`(()=>{window.installPromptCount=0; const event = new Event('beforeinstallprompt',{cancelable:true}); event.prompt=async()=>{window.installPromptCount++}; event.userChoice=Promise.resolve({outcome:'dismissed'}); dispatchEvent(event);})()`);
-  assert.equal(await a.ev(`${buttons('Pasang aplikasi')}.hidden`), false);
-  await click(a, 'Pasang aplikasi'); assert.equal(await a.ev('window.installPromptCount'), 1);
-  assert.equal(await a.ev(`${buttons('Pasang aplikasi')}.hidden`), true);
+  const install = await a.ev(`(()=>{
+    let promptCount=0;
+    const event=new Event('beforeinstallprompt',{cancelable:true});
+    event.prompt=async()=>{promptCount++};
+    event.userChoice=Promise.resolve({outcome:'dismissed'});
+    dispatchEvent(event);
+    const button=${buttons('Pasang aplikasi')};
+    const visible=!button.hidden;
+    button.click();
+    return {visible,promptCount,hidden:button.hidden};
+  })()`);
+  assert.deepEqual(install, {visible:true,promptCount:1,hidden:true});
 
   const {targetId} = await a.send('Target.createTarget', {url:'about:blank'});
   const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();

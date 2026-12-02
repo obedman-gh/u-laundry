@@ -1,4 +1,4 @@
-# Privasi pelanggan dan tracking — hari 11
+# Privasi pelanggan dan tracking
 
 ## Tindakan — Hasil
 

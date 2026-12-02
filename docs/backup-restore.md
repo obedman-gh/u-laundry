@@ -1,4 +1,4 @@
-# Backup dan Restore PostgreSQL — Hari 27
+# Backup dan restore PostgreSQL
 
 ## Tindakan — Hasil
 
@@ -32,7 +32,7 @@ Jika objek dimiliki role lain, sesuaikan grants/default privileges itu; pg_dump 
 
 | Lokasi | Owner/mode | Fungsi |
 |---|---|---|
-| `/opt/ulaundry-ops` | root:root; dir 0755/file 0644 | Script, catalog migration LF dan policy dari revisi source tepercaya yang cocok dengan rilis |
+| `/opt/ulaundry-ops` | root:root; dir 0755/file 0644 | Script, katalog migration LF dan policy dari paket yang cocok dengan rilis |
 | `/var/backups/ulaundry` | ulaundry-backup:ulaundry-backup 0700 | Root bundle/lock/marker; volume terenkripsi dan kapasitas dimonitor |
 | `/etc/ulaundry/backup.json` | root:ulaundry-backup 0640 | Settings non-secret; hanya root boleh mengubah |
 | `/etc/ulaundry/backup.pgpass` | ulaundry-backup:ulaundry-backup 0600 | Password role read-only; tidak masuk bundle |
@@ -41,7 +41,7 @@ Jika objek dimiliki role lain, sesuaikan grants/default privileges itu; pg_dump 
 
 Helper tidak mengenkripsi payload. Sebelum memakai data nyata, siapkan storage terenkripsi dan satu salinan off-host terenkripsi dengan akses/penghapusan terpisah dari host aplikasi. Jangan menganggap disk server yang sama sebagai disaster recovery. Simpan artifact rilis binary+aset dan checksum dari Hari 26 di salinan off-host juga; bundle DB hanya menyimpan metadata rilis/config, bukan seluruh binary/static assets. Kunci dekripsi berada pada pemilik, terpisah dari media backup dan ikut diuji pemulihannya. Jangan menambah layanan cloud/credential atau mengubah encryption existing tanpa otorisasi.
 
-Setelah provisioning host disetujui, periksa akun/path existing sebelum menjalankan contoh berikut dari root source yang sudah direview. Tidak menimpa instalasi ops existing; untuk upgrade siapkan direktori revisi baru dan review diff. Jangan mengganti policy/catalog saat job aktif.
+Setelah provisioning host disetujui, periksa akun/path existing sebelum menjalankan contoh berikut dari direktori paket yang sudah diverifikasi. Untuk upgrade siapkan direktori revisi baru dan review diff. Ubah policy/katalog di luar jadwal job aktif.
 
 ```bash
 sudo useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin ulaundry-backup
@@ -86,7 +86,7 @@ sudo -u ulaundry-backup python3 /opt/ulaundry-ops/scripts/pg-backup.py backup --
 
 Hasil hanya bila semua tahap berhasil: `ulaundry-YYYYMMDDTHHMMSS.microsecondZ-<random8>/` berisi `database.dump`, `inventory.json`, `catalog.json`, `schema-policy.json`, tujuh config dan `manifest.json`. Log `backup.ok` berisi ID, jumlah tabel/schema dan SHA-256 manifest. Simpan hash manifest pada catatan/off-host inventory tepercaya yang terpisah; perubahan manifest lokal bersama dump tidak dapat dibuktikan hanya dengan checksum dalam bundle. SHA mendeteksi perubahan, bukan tanda tangan/provenance.
 
-Template unit/timer berada di `deploy/systemd/ulaundry-backup{,.timer,.service}` (nama file konkret: `ulaundry-backup.service` dan `ulaundry-backup.timer`). Instal root:root 0644 ke `/etc/systemd/system` setelah mengisi settings/config/passfile. Jalankan `systemd-analyze verify` dan `systemd-analyze calendar '*-*-* 00,04,08,12,16,20:15:00 Asia/Makassar'`, daemon-reload, lalu **setelah backup manual sukses**, enable `ulaundry-backup.timer`. Jangan enable oneshot service. Tidak ada aktivasi host pada pekerjaan ini.
+Template `ulaundry-backup.service` dan `ulaundry-backup.timer` ada di `deploy/systemd/`. Instal root:root 0644 ke `/etc/systemd/system` setelah mengisi settings/config/passfile. Jalankan `systemd-analyze verify` untuk pasangan unit serta `systemd-analyze calendar '*-*-* 00,04,08,12,16,20:15:00 Asia/Makassar'`, lalu daemon-reload. Setelah backup manual sukses, enable `ulaundry-backup.timer`.
 
 Jadwal pukul 00:15/04:15/08:15/12:15/16:15/20:15 WITA + jitter ≤5m; `Persistent=true` menjalankan satu catch-up, bukan mengulang semua slot yang terlewat. Restart=no, timeout job 1h. Failure tidak boleh dianggap backup sukses; exit code, timer state, usia backup dan disk bebas harus ditinjau operator setiap hari. Konfigurasikan alert melalui kanal yang disetujui pemilik; repo belum mengirim notifikasi otomatis.
 

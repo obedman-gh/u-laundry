@@ -1,6 +1,6 @@
 # Pengujian dan quality gates
 
-Perintah di dokumen ini dan [workflow CI](../.github/workflows/ci.yml) adalah acuan saat ini, dijalankan dari root repository `dev`. Catatan harian di README/progress adalah bukti pada tanggal masing-masing. Gunakan test sesuai risiko perubahan; full suite berikut dipakai CI dan persiapan release, bukan kewajiban untuk setiap edit dokumentasi/CSS.
+Perintah di dokumen ini dan [workflow CI pada checkout](https://github.com/obedman-gh/u-laundry/blob/main/.github/workflows/ci.yml) adalah acuan saat ini, dijalankan dari root repository `dev`. Catatan harian di README/progress adalah bukti pada tanggal masing-masing. Gunakan test sesuai risiko perubahan; full suite berikut dipakai CI dan persiapan release, bukan kewajiban untuk setiap edit dokumentasi/CSS.
 
 ## Gate CI
 
@@ -78,15 +78,8 @@ Workflow memakai `pull_request`, bukan `pull_request_target`, token `contents: r
 
 Cache bawaan [setup-go](https://github.com/actions/setup-go#caching-dependency-files-and-build-outputs) memakai OS/arsitektur/toolchain dan hash `go.sum`; hanya cache modul dan Go build, bukan `.env`, database, credential atau artifact release. `go mod verify` dijalankan setelah restore/download dan `-mod=readonly` mencegah perbaikan dependency diam-diam. Cache dapat dibaca pekerjaan PR: jangan menyimpan secret di dalamnya. Image `postgres:16` mengikuti patch major 16; perubahan image/toolchain tetap membutuhkan run ulang, bukan klaim reproduksi bit-identik.
 
-## Gap critical path dan gate release
+## Gate release candidate
 
-Coverage per fungsi harus dibaca bersama bukti assertion. Prioritas berikut tetap terbuka meskipun kedua job hijau:
+Untuk rilis, gunakan [checklist](release-checklist.md). Jalankan build dan unit/HTTP satu kali pada kandidat, PostgreSQL integration termasuk fresh/upgrade, lalu selector race terarah di atas. Catat toolchain dan guard hasil. Gunakan alur browser → API → PostgreSQL dengan role runtime sesungguhnya, lalu konfirmasi backup. Jalankan `node scripts/pwa-browser-check.cjs` jika verifikasi paket/aset mencakup PWA. Keluaran fixture Edge/Chromium tidak membuktikan instalasi OS/Android fisik.
 
-- Penerimaan satu alur lengkap browser → cookie/CSRF → customer/layanan → create/status → payment retry dengan key identik → receipt/tracking → shift/report pada DB nyata belum digabung sebagai acceptance tunggal. Test unit, HTTP integration dan concurrency memberi bukti per batas, bukan bukti seluruh UI. Jadikan focused acceptance Hari 29/release gate.
-- Test PostgreSQL memakai role fixture pemilik DB, termasuk superuser service default. Grant role runtime non-superuser, TLS DB, proxy/Tunnel, HTTPS/cookie/origin produksi dan revocation melalui jalur deployment nyata belum dibuktikan oleh CI ini. Verifikasi pada lingkungan staging terisolasi sebelum rilis.
-- Entry point `cmd/server`/`cmd/migrate`, utilitas `cmd/legacy` dan jalur subprocess release tidak otomatis teruji karena build sukses. Jangan menambah test peluncuran kosong; gunakan startup fail-closed, artifact Linux, migration fresh/upgrade, health/drain dan smoke acceptance pada paket rilis yang sebenarnya. Legacy bukan jalur setup produksi.
-- Race hanya mengamati eksekusi yang diuji; belum seluruh bootstrap/catalog/privacy concurrency dijalankan dengan race. Perluas selector bila area itu berubah atau bukti race relevan diperlukan. Test concurrency PostgreSQL biasa tetap menjadi gate pada semua alur tersebut.
-- Failure jaringan/commit tak pasti, restart proses, failover, ukuran data/lock duration, restore volume nyata dan pemulihan draft kasir setelah reload memerlukan drill operasional; coverage baris bukan bukti recovery atau kapasitas.
-- CI tidak mengemas frontend/PWA sehingga tidak menambah browser suite. Perubahan aset/worker tetap memakai `node --test scripts/frontend-contract.test.cjs` dan focused `node scripts/pwa-browser-check.cjs` sesuai [PWA](pwa.md); bila packaging frontend ditambahkan, sertakan gate browser/asset/release terkait. Android fisik, offline OS, printer thermal dan konfigurasi proxy produksi tetap penerimaan tersendiri.
-
-Sebelum produksi, jalankan [checklist deployment](deployment.md), [backup/restore drill](backup-restore.md) dan acceptance terarah satu kali pada commit/artifact/schema yang akan dirilis. CI lokal/remote hijau tidak menyatakan aplikasi layak produksi. Hasil baseline nyata dan batas verifikasi Hari 28 dicatat di [laporan Hari 28](progress/day-28.md).
+Untuk status aktual dan lingkungan yang masih perlu dibuktikan, lihat [laporan Hari 29](progress/day-29.md). CI memakai role fixture; bukti role runtime, paket Linux dan recovery diambil dari smoke dan drill terpisah.

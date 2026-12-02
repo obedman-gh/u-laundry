@@ -1,4 +1,4 @@
-# Aturan domain laundry — Hari 13
+# Aturan bisnis laundry
 
 `internal/domain` adalah aturan bisnis Go murni, memakai standard library. Repository hari 06 dan service/HTTP hari 07 sudah tersambung; lihat [architecture.md](architecture.md). Server domain menghitung total katalog, memisahkan payment/status dan memeriksa actor/version/audit pada use case. DTO `models/` dan data legacy tetap di repository sebagai artefak transisi, tetapi tidak dibaca handler/server baru. Import data dan bootstrap akun belum dilakukan; lihat [api.md](api.md) sebelum memakai client lama.
 
@@ -68,7 +68,7 @@ Replay command sukses dengan key dan payload semula tidak mengulangi efek, menge
 - Harga existing — migration 000008 menambahkan urutan dan satu baseline pada versi yang sedang tersimpan. Baseline hanya keadaan pertama yang diamati; harga sebelum baseline tidak direkonstruksi. `source=staff` memiliki changed_by; baseline/demo tanpa actor. Histori tidak menyimpan profil atau kontak pelanggan.
 - Snapshot — order_items menyimpan service_id, service_name, unit, unit_price, pieces/grams dan line_total; orders menyimpan subtotal, discount, alasan/pemberi persetujuan, total dan estimasi. Pembacaan/struk memvalidasi snapshot tersimpan tanpa menghitung ulang dari katalog. Perubahan nama/satuan/harga/durasi/nonaktif tidak mengubah order lama.
 - Konkurensi — order mengunci layanan menurut ID terurut sebelum menghitung snapshot; konfigurasi mengunci row yang sama dengan expected version. Order yang sudah memegang lock memakai harga saat itu; editor menunggu commit. Order setelah editor commit memakai nilai baru. Semua snapshot dan audit order disimpan atomik.
-- Data contoh — `scripts/catalog-demo.sql` terpisah dari migration, hanya membuat tiga layanan sintetis dan revisi demo, tanpa akun, kredensial, pelanggan atau transaksi. Script menolak database tanpa akhiran `_demo`, schema selain versi 11, data bisnis existing dan pemanggilan ulang. `scripts/demo.sql` lama khusus tabel legacy, bukan seed server domain; guard schema-nya juga mengikuti versi 11.
+- Data contoh — `scripts/catalog-demo.sql` mengisi tiga layanan sintetis dan revisi di DB kosong berakhiran `_demo` dengan schema 12. Lanjutkan dengan [fixture acceptance](release-checklist.md#fixture-acceptance) untuk pelanggan, order dan transaksi sintetis.
 
 ## Validasi data dan waktu
 

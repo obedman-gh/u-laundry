@@ -129,7 +129,7 @@ func run(args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	if policy.Minimum < 1 || policy.Maximum != len(migrations) || policy.Minimum > policy.Maximum {
+	if policy.Maximum < 1 || policy.Maximum != len(migrations) || policy.Minimum != policy.Maximum {
 		return errors.New("schema policy harus ditinjau dan cocok dengan migration catalog")
 	}
 	id := "ulaundry-" + *version + "-linux-" + *arch
@@ -293,7 +293,29 @@ func collect(root string) (map[string]entry, error) {
 		}
 		files[target] = entry{b, 0644}
 	}
-	for _, name := range []string{"deploy/assets.list", "deploy/schema.json", "deploy/server.env.example", "deploy/migrate.env.example", "deploy/systemd/ulaundry.service", "deploy/systemd/ulaundry-migrate@.service", "deploy/nginx/ulaundry.conf.example", "deploy/cloudflared/ulaundry.yml.example", "deploy/smoke.sh", "docs/deployment.md", "docs/runbook.md", "docs/database.md", "docs/pwa.md", "docs/security.md", "docs/audit.md", "docs/privacy.md"} {
+	names := []string{
+		"README.md", "CHANGELOG.md", ".env.example",
+		"deploy/assets.list", "deploy/schema.json", "deploy/runtime-grants.sql",
+		"deploy/server.env.example", "deploy/migrate.env.example", "deploy/smoke.sh",
+		"deploy/nginx/ulaundry.conf.example", "deploy/cloudflared/ulaundry.yml.example",
+		"deploy/systemd/ulaundry.service", "deploy/systemd/ulaundry-migrate@.service",
+		"deploy/systemd/ulaundry-backup.service", "deploy/systemd/ulaundry-backup.timer",
+		"deploy/systemd/ulaundry-backup-retention.service", "deploy/systemd/ulaundry-backup-retention.timer",
+		"deploy/backup/settings.json.example", "deploy/backup/recovery.json.example", "deploy/backup/restore-test.json.example",
+		"scripts/pg-backup.py", "scripts/catalog-demo.sql",
+		"docs/acceptance-criteria.md", "docs/api.md", "docs/architecture.md", "docs/audit.md",
+		"docs/backup-restore.md", "docs/business-rules.md", "docs/database.md", "docs/deployment.md",
+		"docs/finance.md", "docs/privacy.md", "docs/pwa.md", "docs/release-checklist.md", "docs/reports.md",
+		"docs/runbook.md", "docs/security.md", "docs/testing.md", "docs/ui.md",
+	}
+	for _, pattern := range []string{"migrations/*.up.sql", "docs/progress/day-[0-9][0-9].md"} {
+		matches, err := fs.Glob(os.DirFS(root), pattern)
+		if err != nil {
+			return nil, err
+		}
+		names = append(names, matches...)
+	}
+	for _, name := range names {
 		b, err := readRegular(root, name)
 		if err != nil {
 			return nil, err

@@ -140,6 +140,9 @@ func TestPostgresMigrations(t *testing.T) {
 
 	t.Run("fresh_constraints_timestamps_indexes_and_repeat", func(t *testing.T) {
 		db := newDB(t)
+		if err := RequireCurrent(ctx, db); err == nil {
+			t.Fatal("unmigrated schema accepted")
+		}
 		states, err := Status(ctx, db)
 		if err != nil || len(states) != 12 || states[0].AppliedAt != nil || states[1].AppliedAt != nil || states[2].AppliedAt != nil || states[3].AppliedAt != nil {
 			t.Fatalf("fresh status = %v, %v", states, err)
@@ -151,6 +154,9 @@ func TestPostgresMigrations(t *testing.T) {
 			t.Fatal(err)
 		}
 		assertApplied(t, db)
+		if err := RequireCurrent(ctx, db); err != nil {
+			t.Fatal(err)
+		}
 		if scalar(t, db, `SELECT (SELECT count(*) FROM pesanan)+(SELECT count(*) FROM kasir)+(SELECT count(*) FROM keuangan)`) != "0" {
 			t.Fatal("schema seeded data")
 		}

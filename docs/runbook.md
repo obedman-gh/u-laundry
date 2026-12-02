@@ -72,7 +72,7 @@ Semua counter berada di memori satu proses, reset saat restart, tidak diagregasi
 3. Jika pool antre, tinjau long-running transaction/lock melalui alat DBA dengan output minimum, serta perubahan trafik/konfigurasi terakhir. Jangan menaikkan pool tanpa memeriksa kapasitas PostgreSQL atau membatalkan transaksi orang lain tanpa peninjauan.
 4. Pulihkan dependency/config penyebab. Baca readiness lagi, lalu lakukan smoke terkontrol dengan data test/akun yang diotorisasi. Periksa ledger/audit atas pembayaran berstatus tidak pasti sebelum retry key/body identik. Jangan reset DB, menghapus sesi/audit atau membuat posting pengganti otomatis.
 
-Readiness 200 hanya membuktikan ping. Bila route bisnis masih data_integrity/internal, periksa compatibility schema dan izin role runtime; bukan alasan melakukan migrasi otomatis pada server yang sedang menerima transaksi.
+Readiness 200 menunjukkan ping berhasil dan proses tidak draining. Startup memeriksa histori skema dan aset. Untuk `startup.failed` dengan kelas `schema`, periksa hasil migrator `status` serta hak SELECT runtime pada `schema_migrations`. Untuk kelas `static_assets`, periksa `STATIC_DIR` dan paket. Untuk error bisnis `data_integrity` atau `internal`, periksa juga grant tabel dan catat request ID. Ikuti [deployment](deployment.md) jika perlu maintenance schema.
 
 ## Migration failure
 

@@ -1,6 +1,6 @@
 # Kriteria Website ULaundry Siap Dipakai
 
-Versi baseline: 7 November 2026, commit `94ffc77`. Semua kotak **belum ditutup**; keberadaan sebagian implementasi bukan bukti acceptance. Audit hari 01 tidak menjalankan acceptance runtime. Gunakan fixture sintetis dan DB terisolasi, tanpa data pribadi/uang nyata.
+Versi baseline: 7 November 2026, commit `94ffc77`. Status dan bukti kandidat dicatat pada [laporan Hari 29](progress/day-29.md). Kotak menandai persetujuan final untuk lingkungan target. Audit hari 01 tidak menjalankan acceptance runtime. Gunakan fixture sintetis dan DB terisolasi, tanpa data pribadi/uang nyata.
 
 ## Gate penerimaan
 

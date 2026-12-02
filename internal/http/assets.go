@@ -1,9 +1,11 @@
 package http
 
 import (
+	"fmt"
 	"io/fs"
 	"net/http"
 	"path"
+	"sort"
 	"strings"
 
 	"ulaundry/internal/http/response"
@@ -27,6 +29,26 @@ var publicAssetNames = func() map[string]bool {
 }()
 
 type publicAssets struct{ source http.FileSystem }
+
+// ValidatePublicAssets checks the same files the router will serve at startup.
+func ValidatePublicAssets(source http.FileSystem) error {
+	names := make([]string, 0, len(publicAssetNames))
+	for name := range publicAssetNames {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	assets := publicAssets{source}
+	for _, name := range names {
+		f, err := assets.Open(name)
+		if err != nil {
+			return fmt.Errorf("aset publik %s tidak tersedia di STATIC_DIR", name)
+		}
+		if err := f.Close(); err != nil {
+			return fmt.Errorf("aset publik %s gagal ditutup", name)
+		}
+	}
+	return nil
+}
 
 var publicMediaTypes = map[string]string{
 	".html":        "text/html; charset=utf-8",

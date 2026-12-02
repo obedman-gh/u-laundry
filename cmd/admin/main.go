@@ -109,14 +109,8 @@ func bootstrapOwner(ctx context.Context, in service.StaffInput) (result error) {
 		return err
 	}
 	defer func() { result = errors.Join(result, db.Close()) }()
-	states, err := migrate.Status(ctx, db)
-	if err != nil {
+	if err := migrate.RequireCurrent(ctx, db); err != nil {
 		return err
-	}
-	for _, state := range states {
-		if state.AppliedAt == nil {
-			return errors.New("migration belum lengkap; jalankan cmd/migrate up lebih dahulu")
-		}
 	}
 	rt := service.Runtime{Clock: platform.SystemClock{}, IDs: platform.RandomIDs{}}
 	_, err = service.NewStaffManagement(postgres.New(db), rt, platform.Passwords{}).Bootstrap(ctx, in)

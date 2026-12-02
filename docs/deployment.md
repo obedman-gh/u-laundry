@@ -1,10 +1,10 @@
-# Deployment Ubuntu — Hari 26
+# Deployment Ubuntu
 
 ## Tindakan — Hasil
 
 - Pola — binary Go + systemd, PostgreSQL existing, Nginx dan Cloudflare Tunnel pada host Ubuntu yang sama. Satu proses laundry tidak membutuhkan container orchestrator/Compose tambahan. Target build default Linux amd64; Ubuntu 24.04 menjadi baseline pemeriksaan lokal, bukan versi server pemilik yang sudah dikonfirmasi.
 - Domain — pemilik belum menetapkan domain/OS/arsitektur final. `ulaundry.example.com`, hostname DB, UUID tunnel dan lokasi credential adalah placeholder. Tidak ada token/secret nyata, DNS, tunnel, service atau deployment publik yang dibuat oleh pekerjaan ini.
-- Artifact — `cmd/release` mengemas tiga binary CGO=0, aset publik allowlist, konfigurasi contoh, dokumentasi dan smoke script dalam satu tar.gz. Metadata commit/toolchain/target/schema/worker dan checksum disertakan; tar/gzip, urutan, permission dan line ending teks dinormalisasi. Tidak menyalin `.env`, source, dump, credential tunnel atau file frontend di luar allowlist.
+- Artifact — `cmd/release` mengemas tiga binary CGO=0, aset publik allowlist, konfigurasi contoh, dokumentasi, smoke script, katalog SQL dan perangkat backup. Metadata commit/toolchain/target/schema/worker dan checksum disertakan. Paket hanya mengambil berkas yang ditentukan builder dan aset dalam allowlist.
 
 ## Build yang dapat diulang
 
@@ -17,7 +17,7 @@ go run ./cmd/release -version 2026.11.29-r1 -arch amd64 -out ../.cache/releases
 
 Perintah sama pada Ubuntu menggunakan shell biasa. `-arch arm64` hanya bila target dikonfirmasi ARM64. `--allow-dirty` disediakan untuk verifikasi lokal dan dicatat `dirty=true`; **jangan deploy artifact dirty sebagai rilis produksi**. Tidak ada commit/tag/push otomatis. ID hanya huruf kecil/angka/titik/dash/underscore dan tidak boleh dipakai kembali untuk deployment berbeda. Builder menolak menimpa archive pada output yang sama.
 
-Hasil: `ulaundry-2026.11.29-r1-linux-amd64.tar.gz` dan `.tar.gz.sha256`, dengan root direktori ber-ID sama. Di dalamnya ada `bin/ulaundry-server`, `ulaundry-migrate`, `ulaundry-admin`, `frontend/`, `deploy/`, `docs/`, `release.json` dan `SHA256SUMS`. `release.json.schema` saat ini minimum=maximum=12; policy `deploy/schema.json` harus ditinjau tiap perubahan schema, bukan menebak kompatibilitas berdasarkan nomor saja. SQL tertanam dalam binary migrator; tidak menjalankan SQL terpisah dari working directory.
+Hasilnya `ulaundry-2026.11.29-r1-linux-amd64.tar.gz` beserta checksum arsip. Di direktori hasil ekstraksi jalankan juga `sha256sum -c SHA256SUMS`. Policy `deploy/schema.json` dan katalog migrator saat ini mengharuskan skema tepat versi 12. Jalankan migration dengan binary migrator. Berkas SQL di paket dipakai oleh helper backup untuk memeriksa histori dan checksum.
 
 Builder memberi worker versi `release-<ID>` pada **salinan paket**, tanpa mengubah source sw.js. Rilis/rollback baru wajib ID baru; jangan menyunting aset di direktori rilis aktif. Waktu tar berasal dari timestamp commit, bukan jam build. Pengulangan byte-identical mensyaratkan source/dependency/toolchain/target/version yang sama; manifest dirty tidak mengidentifikasi seluruh perubahan worktree dan hanya untuk bukti lokal. Field version health lama bukan ID artifact; gunakan release.json/checksum.
 
@@ -88,6 +88,14 @@ Ganti domain pada PUBLIC_BASE_URL, TRUSTED_ORIGINS dan JWT_ISSUER menjadi origin
 
 DB_HOST harus cocok sertifikat PostgreSQL existing; verify-full dan CA eksplisit wajib. Pastikan CA dapat dibaca kedua UID dan kebijakan pg_hba/network mengizinkan host aplikasi. Konfirmasi TLS server/role/backup pada infrastruktur pemilik; jangan menurunkan SSL mode untuk melewati guard. Runtime `ulaundry_app` tanpa superuser/DDL, hanya hak bisnis/session/audit yang dibutuhkan pada [security.md](security.md). `ulaundry_migrator` berhak migration/ownership schema yang ditinjau; jangan memakai credential itu pada server.env. Provisioning role/grants tidak dijalankan otomatis dan belum diverifikasi pada DB produksi.
 
+DBA menyiapkan role LOGIN khusus tanpa superuser, CREATEDB, CREATEROLE, BYPASSRLS atau keanggotaan role istimewa. Beri CONNECT ke DB aplikasi untuk kedua role. Pastikan runtime tidak memiliki tabel, skema atau database dan tidak mendapat CREATE melalui PUBLIC atau role lain. Setelah migration sukses, jalankan dengan role yang memiliki objek:
+
+```bash
+psql -X -v ON_ERROR_STOP=1 -h postgres.internal.example -U ulaundry_migrator -d ulaundry -f deploy/runtime-grants.sql
+```
+
+Gunakan koneksi psql dengan `PGSSLMODE=verify-full`, `PGSSLROOTCERT` yang benar dan prompt atau passfile privat. Ulangi grant yang sudah direview setelah perubahan skema. Jalankan pemeriksaan [checklist rilis](release-checklist.md) dengan role yang benar-benar dipakai server.
+
 ## systemd, migration dan aktivasi
 
 Prasyarat runtime Ubuntu: CA trust/timezone OS, curl, Nginx, systemd dan konektivitas PostgreSQL; PostgreSQL tidak perlu dipasang ulang di web server. Binary CGO=0 tidak memerlukan Go/libpq pada runtime. Periksa architecture (`uname -m`) dan checksum ELF yang benar.
@@ -108,7 +116,7 @@ Urutan upgrade setelah backup **dan restore salinan terverifikasi**, serta perse
 
 1. Catat rilis aktif, schema, config dan transaksi yang belum pasti. Tahan trafik tulis/koordinasikan staf; jangan mengandalkan 502 atau flag readiness sebagai maintenance UX. Hentikan service, tunggu drain dan rekonsiliasi pembayaran yang tidak pasti.
 2. Inspeksi `release.json` kandidat dan migration status. Untuk status tanpa DDL gunakan `systemd-run --wait --pipe --collect -p User=ulaundry-maint -p Group=ulaundry-maint -p EnvironmentFile=/etc/ulaundry/migrate.env --working-directory="/srv/ulaundry/releases/$release_id" "/srv/ulaundry/releases/$release_id/bin/ulaundry-migrate" -timeout 30s status`. Tidak ada shell sourcing env/secret di argumen.
-3. Terapkan pending migration melalui unit kandidat. Runner menolak DB dengan catalog/checksum lebih baru atau berbeda. Setelah up, semua versi sampai maximum policy harus applied; status harus sesuai minimum/maximum artifact. Pada policy saat ini wajib schema 12 tepat. Readiness ping **tidak membuktikan** schema compatibility. Jangan mengedit history/checksum atau melakukan down otomatis.
+3. Terapkan pending migration melalui unit kandidat dan tinjau grant runtime. Runner dan startup menolak histori dengan versi/urutan/checksum berbeda. Sesudah up semua versi sampai 12 harus applied. Readiness berikutnya memeriksa koneksi dan draining. Pertahankan histori dan checksum migrasi.
 4. Ubah symlink current secara atomik **saat writer berhenti**, lalu start, probe dan smoke sebelum membuka kembali trafik. Jangan otomatis memulihkan binary lama bila migration gagal atau schema berubah; ikuti rollback di bawah.
 
 ```bash
@@ -125,7 +133,13 @@ sudo systemctl start ulaundry.service
 sudo systemctl enable ulaundry.service
 ```
 
-`current.next` harus belum ada dan current harus symlink; bila path berbeda, berhenti dan inspeksi, jangan menimpa direktori. Database existing/legacy bukan otomatis terimpor oleh migration; ikuti [database.md](database.md). Fresh install owner pertama memakai binary admin dengan terminal privat sesuai README, UID/env maintenance terkontrol dan tabel staff benar-benar kosong; jangan bootstrap ulang pada data operasional.
+`current.next` harus belum ada. `current` boleh belum ada pada instalasi pertama dan harus berupa symlink saat upgrade. Ikuti [database](database.md) jika ada data legacy. Untuk fresh install, setelah migrasi dan sebelum membuka trafik, buat owner pertama dari terminal privat:
+
+```bash
+sudo systemd-run --wait --pty --collect -p User=ulaundry-maint -p Group=ulaundry-maint \
+  -p EnvironmentFile=/etc/ulaundry/migrate.env --working-directory="/srv/ulaundry/releases/$release_id" \
+  "/srv/ulaundry/releases/$release_id/bin/ulaundry-admin" bootstrap-owner -username owner -name "Owner"
+```
 
 ## Nginx dan Cloudflare Tunnel
 

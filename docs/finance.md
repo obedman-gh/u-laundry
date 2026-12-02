@@ -1,6 +1,6 @@
 # Pembayaran, refund, shift dan buku kas — Hari 15
 
-Pembayaran dicatat manual melalui Go service dan PostgreSQL schema 11. Seluruh nominal memakai integer rupiah; penerimaan/pengeluaran positif, saldo awal/fisik boleh nol, selisih boleh negatif. Tidak ada payment gateway, pemindahan uang otomatis atau akuntansi double-entry. Kebijakan ini perlu ditinjau pemilik sebelum penggunaan operasional; database nyata belum dimigrasikan.
+Pembayaran dicatat manual melalui Go service dan PostgreSQL schema 12. Seluruh nominal memakai integer rupiah; penerimaan/pengeluaran positif, saldo awal/fisik boleh nol, selisih boleh negatif. Tidak ada payment gateway, pemindahan uang otomatis atau akuntansi double-entry. Kebijakan ini perlu ditinjau pemilik sebelum penggunaan operasional; database nyata belum dimigrasikan.
 
 ## Aturan pembayaran
 

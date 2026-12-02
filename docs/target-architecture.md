@@ -1,5 +1,7 @@
 # Arsitektur Target Bertahap ULaundry
 
+Dokumen ini merekam kondisi awal proyek. Untuk implementasi dan gate terkini, lihat [arsitektur](architecture.md) dan [checklist rilis](release-checklist.md).
+
 Acuan: audit hari 01 pada commit `94ffc77`, diperbarui sampai hari 07 di atas snapshot hari 03 `b967449` dan perubahan hari 04–07 di working tree. Bagian target tetap rencana; status yang sudah diimplementasikan dipisahkan di bawah. Tetap Go/PostgreSQL, net/http, frontend sederhana dan palet ULaundry; tanpa framework DI atau frontend besar.
 
 ## Struktur yang sudah tersedia — Hari 07

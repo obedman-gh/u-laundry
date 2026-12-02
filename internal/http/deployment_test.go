@@ -1,6 +1,7 @@
 package http
 
 import (
+	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -23,5 +24,11 @@ func TestReleaseAssetAllowlistMatchesServer(t *testing.T) {
 	}
 	if len(seen) != len(publicAssetNames) {
 		t.Fatal("release omits public assets")
+	}
+	if err := ValidatePublicAssets(http.Dir(filepath.Join(filepath.Dir(source), "..", "..", "frontend"))); err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidatePublicAssets(http.Dir(t.TempDir())); err == nil {
+		t.Fatal("empty STATIC_DIR accepted")
 	}
 }

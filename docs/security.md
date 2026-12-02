@@ -97,36 +97,9 @@ Audit keamanan login_success dibuat atomik bersama registrasi sesi; logout atomi
 
 Runtime memerlukan hak SELECT/INSERT/UPDATE staff_sessions, INSERT auth_events beserta sequence identity, dan hak bisnis existing. Tidak memerlukan PostgreSQL superuser atau ekstensi baru. Trigger berjalan dengan hak invoker; account-management writer nanti juga memerlukan hak pencabutan sesi. auth_events tidak boleh UPDATE/DELETE melalui alur runtime. Retensi audit/cleanup sesi kedaluwarsa belum diotomatisasi; jangan truncate histori atau menghapus sesi aktif untuk setup biasa.
 
-## Pemasangan dan verifikasi
+## Setup dan pengujian keamanan
 
-Dari F:\project\ulaundry\dev, pertahankan .env existing; isi setting baru hanya jika default perlu disesuaikan. Pastikan PUBLIC_BASE_URL sama dengan origin yang dipakai kasir. Jalankan migration pada salinan/backup terverifikasi terlebih dahulu, kemudian prosedur upgrade terotorisasi:
-
-```powershell
-go run ./cmd/migrate status
-go run ./cmd/migrate up
-go run ./cmd/server
-```
-
-Tidak ada migration operasional atau server aplikasi yang dijalankan pada tugas hari 09. Rollback kode tidak memerlukan drop tabel auth baru; versi lama yang mengaktifkan kembali Bearer/localStorage adalah kemunduran keamanan dan membutuhkan peninjauan. Jangan mengedit checksum migration yang sudah diterapkan.
-
-Command verifikasi terarah:
-
-```powershell
-go test ./internal/security ./internal/http/... ./internal/config ./internal/platform ./internal/app -count=1 -timeout=60s
-go test ./internal/service -run '^TestAuthentication' -count=1 -timeout=45s
-go test ./internal/migrate -run '^TestCatalog$' -count=1 -timeout=45s
-node --test scripts/frontend-contract.test.cjs
-go build ./...
-```
-
-Integration opt-in pada cluster test khusus (bukan DB operasional), menggunakan database postgres sebagai administrasi untuk membuat/menghapus database acak:
-
-```powershell
-$env:ULAUNDRY_TEST_ADMIN_DSN = 'postgres://TEST_ADMIN@127.0.0.1:55439/postgres?sslmode=disable'
-go test ./internal/http -run '^TestPostgresCookieAuthenticationLifecycle$' -count=1 -timeout=90s -v
-```
-
-Bukti: PostgreSQL 16 test terisolasi + httptest HTTPS memverifikasi upgrade 4→5/idempotensi, row legacy tetap, generic failure dan audit, cookie flags/session, CSRF/logout/replay/restart, pencabutan role/active/password dan race snapshot credential lama, audit-failure rollback/no cookie, append-only audit dan ketiadaan credential pada event. Lima test JavaScript memeriksa cookie fetch, penghapusan token lama, pesan login, pemuatan kasir/teks aman dan logout-CSRF. Bukan bukti browser Android/secure context nyata, DB TLS produksi, multi-instance limiter, keseluruhan review XSS/CSP, atau kesiapan produksi. Tidak menjalankan full suite, race detector atau deployment.
+Ikuti [setup](../README.md), [grant runtime](deployment.md#environment-dan-database) dan [pengujian terarah](testing.md). Untuk cookie, CSRF, pencabutan sesi dan jalur login, fokuskan PostgreSQL pada `TestPostgresCookieAuthenticationLifecycle`. Untuk akses lintas role, periksa matriks [API](api.md#permission-matrix-hari-10) dan fixture acceptance.
 
 ## Authorization dan akun hari 10
 

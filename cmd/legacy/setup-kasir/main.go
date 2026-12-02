@@ -1,63 +1,11 @@
 package main
 
-// DEPRECATED: development-only fixed-credential bootstrap, pending the secure
-// owner bootstrap on day 10. Schema creation moved to cmd/migrate on day 04.
-// Do not run against operational data; see docs/database.md.
-
 import (
-	"context"
-	"errors"
 	"fmt"
-	"log"
 	"os"
-
-	"ulaundry/internal/config"
-	"ulaundry/internal/platform"
-
-	"golang.org/x/crypto/bcrypt"
 )
 
 func main() {
-	if err := run(); err != nil {
-		log.Print("Utilitas legacy gagal; periksa konfigurasi dan database")
-		os.Exit(1)
-	}
-}
-
-func run() (result error) {
-	settings, err := config.Load()
-	if err != nil {
-		return err
-	}
-	if settings.Environment == config.Production {
-		return errors.New("utilitas legacy dilarang pada production")
-	}
-	db, err := platform.OpenDatabase(context.Background(), settings.Database)
-	if err != nil {
-		return err
-	}
-	defer func() { result = errors.Join(result, db.Close()) }()
-
-	// 2. Bikin Password Rahasia
-	passwordAsli := "admin123"
-	// Enkripsi password pake Bcrypt (Biar hacker gak bisa baca DB lu)
-	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(passwordAsli), bcrypt.DefaultCost)
-	if err != nil {
-		return err
-	}
-
-	// 3. Masukin Akun Kasir ke Database
-	queryInsert := `
-	INSERT INTO kasir (username, password, nama_lengkap) 
-	VALUES ($1, $2, $3) 
-	ON CONFLICT (username) DO NOTHING;`
-
-	_, err = db.ExecContext(context.Background(), queryInsert, "obed", string(hashedPassword), "Obed Erwin")
-	if err != nil {
-		return err
-	}
-
-	fmt.Println("Akun kasir berhasil dibuat!")
-	fmt.Println("Username: obed")
-	return nil
+	fmt.Fprintln(os.Stderr, "Command lama dinonaktifkan. Buat owner pertama dengan go run ./cmd/admin bootstrap-owner, lalu kelola staf melalui aplikasi.")
+	os.Exit(1)
 }
